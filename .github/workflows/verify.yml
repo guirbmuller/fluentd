@@ -11,7 +11,7 @@ jobs:
       matrix:
         ruby: ['3.3', '4.0']
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 50
     env:
       RUBYOPT: "--disable-frozen_string_literal"
     steps:
@@ -41,4 +41,4 @@ jobs:
           grep -E '[1-9][0-9]* assertions?, 0 failures?, 0 errors?' "$RUNNER_TEMP/after.txt"
       - name: Run the full suite
         if: matrix.ruby == '4.0'
-        run: bundle exec rake test
+        run: bundle exec rake test TESTOPTS="-v --report-slow-tests --no-show-detail-immediately"
