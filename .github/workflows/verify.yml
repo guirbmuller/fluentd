@@ -1,0 +1,41 @@
+name: Check daemon and log rotation options together
+on:
+  push:
+    branches: [checks/daemon-merge-5868]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ['3.3', '4.0']
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      RUBYOPT: "--disable-frozen_string_literal"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: '8fa462f7599d1839ca92a00ec3c4f7a299dcf571'
+          fetch-depth: 10
+          persist-credentials: false
+      - name: Install Fluentd build dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y libgmp-dev libcap-ng-dev
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler-cache: true
+      - name: Confirm the regression before the fix
+        shell: bash
+        run: |
+          git restore --source=f5d11262625c333f7ef6ea7174256f1cc87838f0 --worktree -- lib/fluent/command/fluentd.rb
+          if bundle exec ruby -Ilib -Itest -rhelper -rnet/http -rfluent/supervisor "$PWD/test/command/test_fluentd.rb" --name '/daemon option forms/' 2>&1 | tee "$RUNNER_TEMP/original.txt"; then exit 1; fi
+          grep -E '[1-9][0-9]* failures?, 0 errors?' "$RUNNER_TEMP/original.txt"
+          grep -F 'NoMethodError' "$RUNNER_TEMP/original.txt"
+          git restore --worktree -- lib/fluent/command/fluentd.rb
+      - name: Run the affected test file
+        shell: bash
+        run: |
+          bundle exec ruby -Ilib -Itest -rhelper -rnet/http -rfluent/supervisor "$PWD/test/command/test_fluentd.rb" 2>&1 | tee "$RUNNER_TEMP/after.txt"
+          grep -E '[1-9][0-9]* assertions?, 0 failures?, 0 errors?' "$RUNNER_TEMP/after.txt"
