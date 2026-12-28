@@ -30,14 +30,14 @@ jobs:
         shell: bash
         run: |
           git restore --source=e24a2818504dd7329e2edf8fba86493c4dc9f7d3 --worktree -- lib/fluent/command/fluentd.rb
-          if bundle exec ruby -rnet/http -Ilib -Itest "$PWD/test/command/test_fluentd.rb" --name '/daemon option forms/' 2>&1 | tee "$RUNNER_TEMP/original.txt"; then exit 1; fi
+          if bundle exec ruby -Ilib -Itest -rhelper -rnet/http -rfluent/supervisor "$PWD/test/command/test_fluentd.rb" --name '/daemon option forms/' 2>&1 | tee "$RUNNER_TEMP/original.txt"; then exit 1; fi
           grep -E '[1-9][0-9]* failures?, 0 errors?' "$RUNNER_TEMP/original.txt"
           grep -F 'NoMethodError' "$RUNNER_TEMP/original.txt"
           git restore --worktree -- lib/fluent/command/fluentd.rb
       - name: Run the affected test file
         shell: bash
         run: |
-          bundle exec ruby -rnet/http -Ilib -Itest "$PWD/test/command/test_fluentd.rb" 2>&1 | tee "$RUNNER_TEMP/after.txt"
+          bundle exec ruby -Ilib -Itest -rhelper -rnet/http -rfluent/supervisor "$PWD/test/command/test_fluentd.rb" 2>&1 | tee "$RUNNER_TEMP/after.txt"
           grep -E '[1-9][0-9]* assertions?, 0 failures?, 0 errors?' "$RUNNER_TEMP/after.txt"
       - name: Run the full suite
         if: matrix.ruby == '4.0'
