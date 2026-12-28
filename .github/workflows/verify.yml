@@ -1,0 +1,44 @@
+name: Handle invalid fluent-ctl options with a usage error
+on:
+  push:
+    branches: [checks/ctl-invalid-option]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ['3.3', '4.0']
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      RUBYOPT: "--disable-frozen_string_literal"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: '826fc18ed3453d97009e4f6cc11db0529f1ff4ff'
+          fetch-depth: 10
+          persist-credentials: false
+      - name: Install Fluentd build dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y libgmp-dev libcap-ng-dev
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler-cache: true
+      - name: Confirm the regression before the fix
+        shell: bash
+        run: |
+          git restore --source=2e3bd175e1de65fea04d77887839efb52b2c0ac2 --worktree -- lib/fluent/command/ctl.rb
+          if bundle exec ruby -Ilib -Itest test/command/test_ctl.rb --name '/test_invalid_option/' 2>&1 | tee "$RUNNER_TEMP/original.txt"; then exit 1; fi
+          grep -E '[1-9][0-9]* failures?, 0 errors?' "$RUNNER_TEMP/original.txt"
+          grep -F 'OptionParser::InvalidOption' "$RUNNER_TEMP/original.txt"
+          git restore --worktree -- lib/fluent/command/ctl.rb
+      - name: Run the affected test file
+        shell: bash
+        run: |
+          bundle exec ruby -Ilib -Itest test/command/test_ctl.rb 2>&1 | tee "$RUNNER_TEMP/after.txt"
+          grep -E '[1-9][0-9]* assertions?, 0 failures?, 0 errors?' "$RUNNER_TEMP/after.txt"
+      - name: Run the full suite
+        if: matrix.ruby == '4.0'
+        run: bundle exec rake test
